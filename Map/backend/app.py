@@ -1,4 +1,4 @@
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
 import os
 import sys
@@ -16,7 +16,11 @@ from modules.random_map_generator import RandomMapGenerator
 
 load_dotenv()
 
-app = Flask(__name__)
+# 获取项目根目录（backend的父目录）
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FRONTEND_DIR = os.path.join(BASE_DIR, 'frontend')
+
+app = Flask(__name__, static_folder=FRONTEND_DIR, static_url_path='')
 # 配置CORS，允许所有来源和所有方法
 CORS(app, resources={
     r"/api/*": {
@@ -28,6 +32,16 @@ CORS(app, resources={
 
 # 存储用户配置（实际应用中应使用数据库或session）
 user_configs = {}
+
+@app.route('/')
+def index():
+    """提供前端页面"""
+    return send_from_directory(FRONTEND_DIR, 'index.html')
+
+@app.route('/<path:path>')
+def serve_static(path):
+    """提供前端静态文件（CSS、JS等）"""
+    return send_from_directory(FRONTEND_DIR, path)
 
 @app.route('/api/health', methods=['GET'])
 def health_check():

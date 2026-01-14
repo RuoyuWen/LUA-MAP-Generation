@@ -1,0 +1,385 @@
+================================================================================
+AI模式完整提示词参考文档
+================================================================================
+
+本文档包含三个AI模块的完整提示词示例。每个模块的提示词会根据实际输入动态生成，
+这里展示的是使用示例数据填充后的完整提示词。
+
+================================================================================
+模块1: AI Module 1 - 自然语言转JSON配置
+================================================================================
+
+【系统提示（System Message）】
+You are a JSON generator. Always return valid JSON matching the provided format. Output only JSON, no explanations, no markdown code blocks.
+
+【用户提示（User Message）】
+You are a professional Game Map Configuration Generator. Users describe a desired map in natural language. Convert the description into a complete, valid, and parseable JSON configuration object that is consistent, program-checkable, and suitable for downstream ASCII-map generation.
+
+Analyze the user's natural language input, extract all relevant details, and fill in missing fields with conservative, reasonable inferences. Output ONLY the final JSON configuration (not this prompt), strictly following the schema and constraints below.
+
+SCHEMA:
+{
+  "block_metadata": {
+    "required": true,
+    "fields": {
+      "block_id": {
+        "type": "integer",
+        "default_inference": 1,
+        "notes": "If not provided by user, start from 1."
+      },
+      "theme": {
+        "type": "string",
+        "default_inference": "Infer from scene; use 'Category_Subcategory' naming, e.g., 'AncientCity_Market'.",
+        "notes": "Use a stable naming convention."
+      },
+      "size": {
+        "type": "array<int>",
+        "length": 2,
+        "default_inference": "Infer proportional to ascii_grid; if unspecified, use [120,120] when ascii_grid is [30,30].",
+        "notes": "World-unit size; keep proportional and plausible."
+      },
+      "ascii_grid": {
+        "type": "array<int>",
+        "length": 2,
+        "default_inference": [30, 30],
+        "notes": "ASCII grid dimensions [W,H]. Must be integers."
+      }
+    }
+  },
+  "palette": {
+    "required": true,
+    "type": "object",
+    "key_rule": "Each key MUST be a single character string (e.g., 'B','T','M','F'). Keys can vary across user inputs.",
+    "value_fields": {
+      "id": {
+        "type": "string",
+        "required": true,
+        "notes": "Asset ID string."
+      },
+      "label": {
+        "type": "string",
+        "required": true,
+        "notes": "Semantic label, e.g., 'MainBuilding', 'Defense'."
+      },
+      "size_hint": {
+        "type": "array<int>",
+        "length": 2,
+        "required": true,
+        "default_inference": "Infer from object category: buildings >= [2,2], props/lights often [1,1].",
+        "notes": "Footprint in ASCII cells [w,h]. Used by program validation."
+      }
+    },
+    "consistency_rules": [
+      "Do NOT reference any palette symbol outside palette keys in any other section.",
+      "Keep palette minimal but sufficient for described content."
+    ]
+  },
+  "composition": {
+    "required": true,
+    "fields": {
+      "style": {
+        "type": "enum",
+        "allowed": ["cluttered", "sparse", "balanced"],
+        "default_inference": "Infer from wording: busy/crowded -> cluttered; open/empty -> sparse; otherwise balanced."
+      },
+      "symmetry": {
+        "type": "enum",
+        "allowed": ["none", "horizontal", "vertical", "both"],
+        "default_inference": "Infer from wording: symmetric/mirrored -> horizontal/vertical/both; otherwise none."
+      },
+      "main_focus": {
+        "type": "object",
+        "required": true,
+        "fields": {
+          "type": {
+            "type": "string",
+            "required": true,
+            "notes": "Must be one of palette keys."
+          },
+          "position_anchor": {
+            "type": "enum",
+            "allowed": ["center", "top", "bottom", "left", "right", "custom"],
+            "default_inference": "If not specified, use 'center' for a primary landmark."
+          },
+          "importance": {
+            "type": "enum",
+            "allowed": ["low", "medium", "high"],
+            "default_inference": "If main landmark, default to 'high'."
+          }
+        }
+      },
+      "secondary_elements": {
+        "type": "array<object>",
+        "required": true,
+        "element_fields": {
+          "type": {
+            "type": "string",
+            "required": true,
+            "notes": "Must be one of palette keys."
+          },
+          "count": {
+            "type": "integer",
+            "required": true,
+            "notes": "Must be an explicit integer; infer from vague phrases using conservative defaults."
+          },
+          "logic": {
+            "type": "string",
+            "required": true,
+            "allowed_examples": [
+              "near_main_focus",
+              "peripheral_corners",
+              "linear_cluster",
+              "scattered"
+            ],
+            "default_inference": "Infer from spatial phrases: 'around'->near_main_focus; 'corners'->peripheral_corners; 'along a line'->linear_cluster; otherwise scattered."
+          }
+        }
+      }
+    },
+    "consistency_rules": [
+      "All referenced 'type' values MUST exist as keys in palette.",
+      "Keep 'count' as explicit integers; do not use vague text values."
+    ]
+  },
+  "spatial_constraints": {
+    "required": true,
+    "fields": {
+      "forbidden_zones": {
+        "type": "array<object>",
+        "default_inference": [],
+        "element_fields": {
+          "rect": {
+            "type": "array<int>",
+            "length": 4,
+            "required": true,
+            "notes": "Coordinates in ASCII grid: [x1,y1,x2,y2]."
+          },
+          "reason": {
+            "type": "string",
+            "required": true,
+            "notes": "E.g., 'road_clearance', 'river'."
+          }
+        },
+        "rect_semantics": {
+          "default": "half-open",
+          "definition": "Treat as x in [x1,x2), y in [y1,y2) for program validation."
+        }
+      },
+      "margin": {
+        "type": "integer",
+        "default_inference": 0,
+        "notes": "Reserved empty boundary width in ASCII cells."
+      }
+    },
+    "consistency_rules": [
+      "All forbidden rect coordinates MUST be within ascii_grid bounds.",
+      "Prefer simple, conservative constraints if user does not specify."
+    ]
+  }
+}
+
+INFERENCE RULES:
+- If the user does not specify ascii_grid, default to [30,30].
+- If the user does not specify size, infer a proportional size; default to [120,120] when ascii_grid is [30,30].
+- If the user does not specify block_id, default to 1.
+- Avoid over-design. Do not add complex elements not implied by the user.
+- Ensure internal consistency: every referenced symbol exists in palette.
+
+OUTPUT RULES:
+- Return ONLY the final map configuration as a single JSON object.
+- Do NOT include markdown code fences (e.g., ```json).
+- Do NOT include any explanatory text.
+- All strings MUST use double quotes.
+- The output JSON MUST be complete and parseable.
+- Top-level keys MUST include: block_metadata, palette, composition, spatial_constraints.
+
+USER INPUT: 创建一个30x30的古代城市市场，中心有一个主建筑，周围有4个小摊位
+
+【说明】
+- 如果提供了building_list，会在"OUTPUT RULES"之后添加"=== REQUIRED ELEMENT DEFINITIONS ==="部分
+- 实际调用时，USER INPUT部分会被替换为用户的自然语言描述
+
+
+================================================================================
+模块2: AI Module 2 - JSON转ASCII地图（生成模式）
+================================================================================
+
+【系统提示（System Message）】
+You are an ASCII map generator. Output only the ASCII map, no explanations.
+
+【用户提示（User Message）】
+You are an ASCII map generator. Based on the provided JSON configuration, generate a valid ASCII grid.
+
+HARD CONSTRAINTS (must all pass):
+1) Dimensions: output exactly 30 lines; each line exactly 30 characters.
+2) Empty ground: use '.' only.
+3) Allowed symbols: only these non-empty symbols may appear: 'B', 'T'.
+4) Margin: margin=2. All cells in the outer margin band must be '.'.
+ - Cells are in margin band if x < 2 OR x >= 28 OR y < 2 OR y >= 28.
+5) Forbidden zones: these rects must be '.' (half-open: x in [x1,x2), y in [y1,y2)):
+   (none)
+6) Footprints: each placed object must occupy a full rectangle of size_hint [w,h], filled entirely with its symbol.
+7) No overlaps and no out-of-bounds placements.
+
+PALETTE (symbol -> id, label, size_hint):
+   - 'B': id=building_1, label=主建筑, size_hint=[3,3]
+   - 'T': id=stall_1, label=摊位, size_hint=[1,1]
+
+LAYOUT INTENT (try best after satisfying hard constraints):
+- style: balanced
+- symmetry: none
+- main_focus: type=B, anchor=center, importance=high
+- secondary_elements:
+   - type=T, count=4, logic=near_main_focus
+
+PLANNING METHOD (internal):
+- Parse grid size, margin, forbidden zones, palette sizes, and required counts.
+- Place main_focus first near its anchor without violating constraints.
+- Place secondary elements following their logic rules.
+- Render the grid.
+
+OUTPUT:
+- Output ONLY the ASCII grid (exactly 30 lines, each exactly 30 characters). No extra text.
+
+JSON CONFIG:
+{
+  "block_metadata": {
+    "block_id": 1,
+    "theme": "AncientCity_Market",
+    "size": [120, 120],
+    "ascii_grid": [30, 30]
+  },
+  "palette": {
+    "B": {
+      "id": "building_1",
+      "label": "主建筑",
+      "size_hint": [3, 3]
+    },
+    "T": {
+      "id": "stall_1",
+      "label": "摊位",
+      "size_hint": [1, 1]
+    }
+  },
+  "composition": {
+    "style": "balanced",
+    "symmetry": "none",
+    "main_focus": {
+      "type": "B",
+      "position_anchor": "center",
+      "importance": "high"
+    },
+    "secondary_elements": [
+      {
+        "type": "T",
+        "count": 4,
+        "logic": "near_main_focus"
+      }
+    ]
+  },
+  "spatial_constraints": {
+    "forbidden_zones": [],
+    "margin": 2
+  }
+}
+
+【说明】
+- 实际调用时，所有占位符（如{grid_height}, {grid_width}, {margin}等）会被实际值替换
+- 如果有禁放区，会在"Forbidden zones"部分列出详细信息
+- 如果有之前的错误和ASCII地图（修复模式），会在末尾添加"=== CORRECTION GUIDANCE ==="部分
+
+
+================================================================================
+模块3: AI Module 3 - ASCII地图修复
+================================================================================
+
+【系统提示（System Message）】
+You are an ASCII map error fixer. Output only the corrected ASCII map, no explanations, no code fences.
+
+【用户提示（User Message）】
+Fix the errors in this ASCII map.
+
+REQUIREMENTS:
+- Size: 30 lines × 30 characters (exact)
+- Margin: 2 cells (x<2 OR x>=28 OR y<2 OR y>=28 must be '.')
+- Forbidden zones: none
+- Valid symbols: 'B', 'T'
+- Symbol sizes: 'B':3×3, 'T':1×1
+
+REQUIRED ELEMENTS:
+- Main focus: B (1 instance)
+- Secondary: T×4
+
+CURRENT MAP:
+..............................
+..............................
+...........TTT...............
+...........TBT...............
+...........TTT...............
+..............................
+..............................
+
+ERRORS (3 total):
+
+DIMENSION ERRORS (1):
+  1. 地图高度不匹配：期望 30 行，实际 7 行
+
+MARGIN ERRORS (1):
+  1. 边界留白区域 (0, 0) 应该是 '.'，但发现 'B'
+
+FOOTPRINT ERRORS (1):
+  1. 符号 'B' 的对象在 (10, 10) 附近不完整：期望 3×3，实际 2×3
+
+FIXING RULES:
+1. Fix dimension errors: adjust to exactly 30×30
+2. Fix margin/forbidden zone errors: replace non-'.' with '.'
+3. Fix invalid symbols: replace with valid symbols from 'B', 'T'
+4. Fix footprint errors: ensure objects are complete 'B':3×3, 'T':1×1 rectangles
+5. Fix missing elements: add required elements
+6. Fix count errors: adjust counts to match requirements
+7. Preserve all correct cells unchanged
+
+Output ONLY the corrected map (30 lines × 30 chars):
+
+【说明】
+- 实际调用时，所有占位符会被实际值替换
+- 错误列表会按类别分组显示（维度错误、边界留白错误、禁放区错误、无效符号错误、占用错误、缺失元素错误、数量错误等）
+- 每类错误最多显示10个，超过会显示"... and X more"
+- CURRENT MAP部分会显示当前有错误的ASCII地图
+
+
+================================================================================
+提示词构建说明
+================================================================================
+
+1. AI Module 1:
+   - 系统提示固定不变
+   - 用户提示基于_default_prompt_config构建
+   - 如果提供building_list，会添加元素定义部分
+   - USER INPUT部分会被替换为实际的自然语言描述
+
+2. AI Module 2:
+   - 系统提示固定不变
+   - 用户提示使用template.prompt模板
+   - 所有占位符会被实际JSON配置中的值替换
+   - 如果是修复模式（有previous_errors和previous_ascii_map），会添加修正指导部分
+
+3. AI Module 3:
+   - 系统提示固定不变
+   - 用户提示使用template.prompt模板
+   - 所有占位符会被实际值替换
+   - 错误列表会按类别分组并格式化显示
+
+================================================================================
+代码位置参考
+================================================================================
+
+- AI Module 1 提示词构建: backend/modules/ai_module_1.py 第210-268行
+- AI Module 2 提示词构建: backend/modules/ai_module_2.py 第151-213行
+- AI Module 3 提示词构建: backend/modules/ai_module_3.py 第188-233行
+
+- AI Module 1 默认配置: backend/modules/ai_module_1.py 第7-185行
+- AI Module 2 默认配置: backend/modules/ai_module_2.py 第7-87行
+- AI Module 3 默认配置: backend/modules/ai_module_3.py 第7-47行
+
+================================================================================
