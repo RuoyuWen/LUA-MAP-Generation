@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lua地图生成器</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎮 Lua地图生成器</h1>
+            <p>从自然语言生成游戏地图配置</p>
+        </header>
+
+        <!-- 配置区域 -->
+        <section class="config-section">
+            <h2>⚙️ 配置</h2>
+            <div class="config-grid">
+                <div class="config-item">
+                    <label for="apiKey">OpenAI API Key:</label>
+                    <input type="password" id="apiKey" placeholder="sk-...">
+                </div>
+                <div class="config-item">
+                    <label for="model">AI模型:</label>
+                    <select id="model">
+                        <option value="gpt-5.2">GPT 5.2</option>
+                        <option value="gpt-5.1">GPT 5.1</option>
+                        <option value="gpt-5-mini">GPT 5 Mini</option>
+                        <option value="gpt-4.1">GPT 4.1</option>
+                        <option value="gpt-4.1-mini">GPT 4.1 Mini</option>
+                        <option value="gpt-4o" selected>GPT-4o (备用)</option>
+                        <option value="gpt-4o-mini">GPT-4o Mini (备用)</option>
+                    </select>
+                </div>
+                <div class="config-item">
+                    <button id="saveConfig" class="btn btn-primary">保存配置</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 元素定义区域 -->
+        <section class="building-section">
+            <h2>🏗️ 元素定义 (Building List)</h2>
+            <p class="section-description">定义地图中使用的符号和对应的资产。符号必须是单个字符（如 B, T, M, F 等）。数量表示该元素在地图中应该出现的个数。</p>
+            <div id="buildingList">
+                <!-- 动态添加的元素项 -->
+            </div>
+            <div class="button-group">
+                <button id="addBuilding" class="btn btn-secondary">+ 添加元素</button>
+                <button id="loadDefaultBuildings" class="btn btn-secondary">加载默认配置</button>
+            </div>
+        </section>
+
+        <!-- Prompt调整区域 -->
+        <section class="prompt-section">
+            <h2>📝 Prompt调整</h2>
+            <div class="tabs">
+                <button class="tab-btn active" data-tab="module1">模块1: 自然语言→JSON</button>
+                <button class="tab-btn" data-tab="module2">模块2: JSON→ASCII地图</button>
+            </div>
+            <div class="tab-content active" id="module1-tab">
+                <textarea id="promptModule1" class="prompt-textarea" placeholder="加载中..."></textarea>
+                <button class="btn btn-secondary" onclick="savePrompt('module1')">保存Prompt</button>
+            </div>
+            <div class="tab-content" id="module2-tab">
+                <textarea id="promptModule2" class="prompt-textarea" placeholder="加载中..."></textarea>
+                <button class="btn btn-secondary" onclick="savePrompt('module2')">保存Prompt</button>
+            </div>
+        </section>
+
+        <!-- 主工作区域 -->
+        <section class="main-section">
+            <h2>🚀 生成地图</h2>
+            <div class="input-group">
+                <label for="naturalLanguage">自然语言描述:</label>
+                <textarea id="naturalLanguage" class="input-textarea" placeholder="例如：创建一个古代城市市场，中心有一个3x3的主建筑，周围有5个商店，4个火把，2个防御塔..."></textarea>
+            </div>
+            <div class="button-group">
+                <button id="generateFull" class="btn btn-primary btn-large">生成完整流程</button>
+                <button id="generateStep1" class="btn btn-secondary">步骤1: 生成JSON</button>
+                <button id="generateStep2" class="btn btn-secondary">步骤2: 生成ASCII</button>
+                <button id="validate" class="btn btn-secondary">步骤3: 验证</button>
+                <button id="generateLua" class="btn btn-secondary">步骤4: 生成Lua</button>
+            </div>
+        </section>
+
+        <!-- 结果显示区域 -->
+        <section class="results-section">
+            <div class="results-tabs">
+                <button class="result-tab-btn active" data-result="json">JSON格式</button>
+                <button class="result-tab-btn" data-result="ascii">ASCII地图</button>
+                <button class="result-tab-btn" data-result="lua">Lua脚本</button>
+                <button class="result-tab-btn" data-result="validation">验证结果</button>
+                <button class="result-tab-btn" data-result="debug">调试信息</button>
+            </div>
+            <div class="result-content active" id="json-result">
+                <pre id="jsonOutput" class="output-box"></pre>
+            </div>
+            <div class="result-content" id="ascii-result">
+                <pre id="asciiOutput" class="output-box ascii-output"></pre>
+            </div>
+            <div class="result-content" id="lua-result">
+                <pre id="luaOutput" class="output-box"></pre>
+                <button class="btn btn-secondary" onclick="copyToClipboard('luaOutput')">复制Lua脚本</button>
+            </div>
+            <div class="result-content" id="validation-result">
+                <div id="validationOutput" class="output-box"></div>
+            </div>
+            <div class="result-content" id="debug-result">
+                <div id="debugOutput" class="debug-output"></div>
+            </div>
+        </section>
+
+        <!-- 加载提示 -->
+        <div id="loading" class="loading hidden">
+            <div class="spinner"></div>
+            <p>处理中...</p>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

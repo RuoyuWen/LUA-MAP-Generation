@@ -1,0 +1,11 @@
+{
+  "name": "lua-map-generator",
+  "version": "1.0.0",
+  "description": "AI-powered Lua map generator from natural language",
+  "scripts": {
+    "start": "python backend/app.py"
+  },
+  "keywords": ["lua", "map", "ai", "generator"],
+  "author": "",
+  "license": "MIT"
+}
